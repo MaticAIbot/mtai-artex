@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/chu0119/mtai/hostd"
@@ -33,18 +34,40 @@ func hostdSocket() string {
 	return defaultHostdSocket
 }
 
-// hostdClient 只经 Unix socket 访问助手:没有任何 TCP 面。
+var (
+	hostdClientsMu sync.Mutex
+	hostdClients   = make(map[string]*http.Client)
+)
+
+// hostdClient 返回按 socket 路径复用的 client。
+//
+// Transport 必须复用：每次新建 Transport 都会攒下一条空闲 unix 连接，
+// 空闲连接被 readLoop goroutine 持有，旧的 client/Transport 即使被丢弃
+// 也回收不掉（IdleConnTimeout 默认 0 = 永不超时），于是每探测一次就永久
+// 漏一个 fd，最终 accept4: too many open files，前端表现为
+// 「宿主助手未运行（未安装 mtai-hostd，或当前是 Docker 部署）」。
 func hostdClient() *http.Client {
 	sock := hostdSocket()
-	return &http.Client{
+	hostdClientsMu.Lock()
+	defer hostdClientsMu.Unlock()
+	if c, ok := hostdClients[sock]; ok {
+		return c
+	}
+	c := &http.Client{
 		Timeout: 30 * time.Second,
 		Transport: &http.Transport{
 			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 				var d net.Dialer
 				return d.DialContext(ctx, "unix", sock)
 			},
+			MaxIdleConns:          4,
+			MaxIdleConnsPerHost:   4,
+			IdleConnTimeout:       30 * time.Second,
+			ExpectContinueTimeout: time.Second,
 		},
 	}
+	hostdClients[sock] = c
+	return c
 }
 
 // hostdProbe 探测助手是否在线,返回 (在线, 原因)。原因用于前端解释为什么不能装。
@@ -59,6 +82,7 @@ func (s *Server) hostdProbe(ctx context.Context) (bool, string) {
 	if err != nil {
 		return false, "宿主助手未运行（未安装 mtai-hostd，或当前是 Docker 部署）"
 	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return false, "宿主助手响应异常: HTTP " + resp.Status
