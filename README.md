@@ -2,6 +2,10 @@
 
 **AI 自主渗透测试平台** · 从一句话目标到可交付漏洞报告
 
+[![Release](https://img.shields.io/github/v/release/MaticAIbot/mtai-artex?label=%E7%89%88%E6%9C%AC&color=e11d48)](https://github.com/MaticAIbot/mtai-artex/releases)
+[![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-linux%2Famd64-lightgrey)](https://github.com/MaticAIbot/mtai-artex/releases)
+
 多 Agent 协作完成信息收集、资产测绘、漏洞验证与报告输出，全过程留痕可回溯。单机二进制部署，前端已内嵌，目标机器不需要 Node.js / Go。
 
 > 仅用于**已获书面授权**的安全测试。平台会真实执行 nmap / nuclei / sqlmap 等攻击性操作，使用责任由使用者承担。
@@ -10,14 +14,25 @@
 
 ## 快速开始
 
+一行装完（Ubuntu 22.04+ / Debian 12+，需要 root、能访问 GitHub）：
+
 ```bash
-tar xzf mtai-0.0.1-linux-amd64.tar.gz && cd mtai-0.0.1-linux-amd64
-chmod +x deploy-offline.sh
-sudo ./deploy-offline.sh              # 默认只监听 127.0.0.1:8787
-sudo ./deploy-offline.sh --with-hostd # 同时启用 Web 端一键安装渗透工具
+curl -fsSL https://github.com/MaticAIbot/mtai-artex/releases/latest/download/install.sh | sudo bash
 ```
 
-脚本自动装 PostgreSQL、建用户与数据库、写 systemd 服务、启动并打印 Setup Token。之后浏览器打开 `http://127.0.0.1:8787`，用 Token 完成初始化。管理员用户名固定 `MTAI`。
+要启用 Web 端一键安装渗透工具，加一个参数：
+
+```bash
+curl -fsSL https://github.com/MaticAIbot/mtai-artex/releases/latest/download/install.sh | sudo bash -s -- --with-hostd
+```
+
+脚本会自动下载最新发布包、校验 SHA256、安装 PostgreSQL、建库建服务、启动并打印 **Setup Token**。之后浏览器打开 `http://127.0.0.1:8787`，用 Token 完成初始化。管理员用户名固定 `MTAI`。
+
+**内网 / 无法访问 GitHub**：把发布包传到服务器，用同一个脚本走本地包：
+
+```bash
+sudo ./install.sh --file /root/mtai-0.0.1-linux-amd64.tar.gz
+```
 
 完整步骤、Nginx 反代、备份恢复、常见问题见 **[部署说明.md](部署说明.md)**。
 
