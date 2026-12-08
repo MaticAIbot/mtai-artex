@@ -75,9 +75,10 @@ else
   curl -fL --retry 3 --retry-delay 2 --connect-timeout 15 -o "$TMP_DIR/pkg.tar.gz" "$BASE/$ASSET" \
     || die "下载 $ASSET 失败"
   say "校验完整性"
-  if ! ( cd "$TMP_DIR" && sed -n "/$ASSET/p" SHA256SUMS | sha256sum -c - >/dev/null 2>&1 ); then
-    die "SHA256 校验失败，包可能损坏，请重试"
-  fi
+  EXPECT="$(awk -v a="$ASSET" '$2==a || $2=="*"a {print $1}' "$TMP_DIR/SHA256SUMS" | head -1)"
+  ACTUAL="$(sha256sum "$TMP_DIR/pkg.tar.gz" | awk '{print $1}')"
+  [ -n "$EXPECT" ] || die "SHA256SUMS 里没有 $ASSET 的校验值"
+  [ "$EXPECT" = "$ACTUAL" ] || die "SHA256 校验失败（期望 ${EXPECT:0:12}…，实际 ${ACTUAL:0:12}…），包可能损坏，请重试"
   ok "校验通过（$ASSET）"
 fi
 
